@@ -14,7 +14,7 @@ baseline 的訓練集預測算出 Ψ，取 Ψ 最明顯的影像 loss × 3（÷ 
 5. H-SAM 的 12 張低分影像中有 11 張也是 U-KAN 的低分影像；`benign (247)`、`benign (116)` 在所有模型都是 0。困難的是影像本身，不是特定模型。
 6. **8 個模型（U-KAN 3 個、H-SAM 5 個）全部 Dice < 0.1 的有 3 張：`benign (247)`、`benign (116)`、`malignant (106)`**（`malignant (105)` 8 個中 7 個 < 0.1）。全部 < 0.5 的有 10 張（第 6 節）。
 7. 教授的 failure_diagnostics.py：H-SAM baseline 的 12 張失敗 = 6 張 delineation + 6 張 missed，沒有 wrong-choice；梯度對齊與 U-KAN **相反**：Ψ8、Ψ6 的加權清單與失敗影像同方向（rho_G +0.41、+0.55，隨機對照 −0.24、−0.33），Ψ1 的清單無關（−0.05）；與 Ψ8 專家在低分影像上 +0.058 一致（第 7 節）。
-8. 推論時在 U-KAN 與 H-SAM 之間換模型或合併模型（異質化）沒有明顯提升，實驗與結果在 [psi-discussion 第 10 節](https://github.com/OwenWu930302/psi-discussion/tree/main/busi)。
+8. 推論時換模型：只看 H-SAM 的 Ψ8，超過門檻（訓練集第 50–90 百分位）就改用 U-KAN，每個門檻都比只用 H-SAM 差（−0.019 到 −0.036）；實驗在 [psi-discussion 第 10 節](https://github.com/OwenWu930302/psi-discussion/tree/main/busi)，所有模型的比較見第 1.1 節的長條圖。
 
 ## 模型與公平性
 
@@ -87,6 +87,16 @@ SAMUS / AutoSAMUS（MICCAI 2024）雖有 BUSI 設定，但 AutoSAMUS 要先載�
 | ctrl → psi6w3n | −0.0050 | 0.52 | +0.0053 | 0.92 |
 | ctrl → psi8w3n | −0.0051 | 0.047 | **+0.0584** | **0.012** |
 | base → psi8w3n | −0.0065 | 0.50 | +0.0465 | 0.16 |
+
+### 1.1 長條圖：U-KAN、H-SAM 與 Ψ8 門檻換模型 — [models_overview_BUSI.csv](results/analysis/models_overview_BUSI.csv)
+
+![models](results/analysis/models_overview_BUSI.png)
+
+- 測試集 130 張，last，Dice 都在 256×256 計算（與 U-KAN 相同）；深色 = 對照組；* = 與 H-SAM 對照組的 Wilcoxon 配對檢定 p < 0.05。
+- U-KAN（藍）：base2（對照組）、base3（原版重訓）、三個 Ψ 專家；H-SAM（橘）：ctrl（對照組）、base（官方 loss）、三個 Ψ 專家。
+- Ψ8 門檻換模型（綠）：H-SAM ctrl 的 Ψ8 > τ（訓練集第 50–90 百分位）→ 改用 U-KAN base2（[psi-discussion 第 10 節](https://github.com/OwenWu930302/psi-discussion/tree/main/busi)）。
+- 所有 U-KAN 模型都顯著低於 H-SAM 對照組；H-SAM 的 4 個模型與對照組差 −0.005 到 +0.001，都不顯著；Ψ8 門檻換模型在每個門檻都顯著較差。
+- 程式：[models_overview.py](hsam_extension/models_overview.py)（讀 psi-weighted-ukan、psi-discussion 的結果）。
 
 ## 2. Ψ 篩選與加權清單 — [weight_lists/](weight_lists/)
 
@@ -239,10 +249,10 @@ H-SAM 的 12 張低分與 U-KAN 的 15 張低分，每個模型的 Dice（[low_d
 
 | 路徑 | 內容 |
 |---|---|
-| [hsam_extension/](hsam_extension/) | 資料轉換、兩個 patch、預測與 Ψ、篩選、記憶體測試、訓練腳本、整理（collect_hsam.py）、分析（analyze_hsam.py）、失敗診斷（diag_npz_hsam.py、run_diag_hsam.sh）、疊合圖（overlay_hsam_ukan.py）、U-KAN 對照（compare_ukan_hsam.py）、Ψ1 / Ψ6 清單的梯度對齊（run_align_hsam.sh） |
+| [hsam_extension/](hsam_extension/) | 資料轉換、兩個 patch、預測與 Ψ、篩選、記憶體測試、訓練腳本、整理（collect_hsam.py）、分析（analyze_hsam.py）、失敗診斷（diag_npz_hsam.py、run_diag_hsam.sh）、疊合圖（overlay_hsam_ukan.py）、U-KAN 對照（compare_ukan_hsam.py）、Ψ1 / Ψ6 清單的梯度對齊（run_align_hsam.sh）、模型長條圖（models_overview.py） |
 | [results/percase/](results/percase/) | 每個模型逐張結果（訓練集 + 測試集）：`dice`（原始解析度）、`dice256`、Ψ1–Ψ10（base 才有 Ψ） |
 | [results/training_logs/](results/training_logs/) | 官方 trainer 的逐迭代紀錄（`_log.txt`）與設定（`_config.txt`） |
-| [results/analysis/](results/analysis/) | 上面各節的表格與圖；檔名、欄位與 psi-weighted-ukan 的 `results/analysis/` 相同（`checkpoint` 皆為 last）；`hard_cases_BUSI.csv` 為第 6 節；`compare_UKAN_HSAM_BUSI.*` 為第 1 節的 U-KAN 對照 |
+| [results/analysis/](results/analysis/) | 上面各節的表格與圖；檔名、欄位與 psi-weighted-ukan 的 `results/analysis/` 相同（`checkpoint` 皆為 last）；`hard_cases_BUSI.csv` 為第 6 節；`compare_UKAN_HSAM_BUSI.*` 為第 1 節的 U-KAN 對照；`models_overview_BUSI.*` 為第 1.1 節的長條圖 |
 | [results/examples/](results/examples/) | 第 6 節的疊合圖：`low_dice_overview.jpg`（一覽）、`low_dice/`（每張影像 8 個模型） |
 | [results/diagnostics/](results/diagnostics/) | 第 7 節：每個模型的 `per_case.csv`、`summary.json`（教授程式的輸出；`base_last_psi8_rotation`、`base_last_psi1_convex`、`base_last_psi6_cc` = baseline，梯度對齊分別用 Ψ8、Ψ1、Ψ6 清單；`ctrl_last` 與 `psi*w3n_last` = 對照組與專家的失敗類型），`selftest.txt` |
 | [weight_lists/](weight_lists/) | Ψ 篩選結果（`proxy_selection_busi.csv`）與三份加權清單 |
@@ -258,6 +268,7 @@ nohup bash run_hsam_busi.sh > run_hsam_busi.log 2>&1 &          # 5 個模型，
 python collect_hsam.py --base .. --repo <本倉庫> --masks <inputs/busi/masks/0>
 python hsam_extension/analyze_hsam.py --ukan_repo ../psi-weighted-ukan   # 在本倉庫根目錄
 bash run_diag_hsam.sh > run_diag_hsam.log 2>&1   # H-SAM 資料夾：失敗診斷 + 疊合圖（需 psi-discussion 的 failure_diagnostics.py、name_cases.py）
+python hsam_extension/models_overview.py --ukan_repo ../psi-weighted-ukan --disc ../psi-discussion   # 本倉庫根目錄：第 1.1 節長條圖
 ```
 
 環境：Python 3.10、torch 2.2.0 + cu118、官方 requirements（不含 mmcv 等未使用的套件）。

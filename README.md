@@ -15,6 +15,7 @@ baseline 的訓練集預測算出 Ψ，取 Ψ 最明顯的影像 loss × 3（÷ 
 6. **8 個模型（U-KAN 3 個、H-SAM 5 個）全部 Dice < 0.1 的有 3 張：`benign (247)`、`benign (116)`、`malignant (106)`**（`malignant (105)` 8 個中 7 個 < 0.1）。全部 < 0.5 的有 10 張（第 6 節）。
 7. 教授的 failure_diagnostics.py：H-SAM baseline 的 12 張失敗 = 6 張 delineation + 6 張 missed，沒有 wrong-choice；梯度對齊與 U-KAN **相反**：Ψ8、Ψ6 的加權清單與失敗影像同方向（rho_G +0.41、+0.55，隨機對照 −0.24、−0.33），Ψ1 的清單無關（−0.05）；與 Ψ8 專家在低分影像上 +0.058 一致（第 7 節）。
 8. 推論時換模型：只看 H-SAM 的 Ψ8，超過門檻（訓練集第 50–90 百分位）就改用 U-KAN，每個門檻都比只用 H-SAM 差（−0.019 到 −0.036）；實驗與所有模型的比較長條圖在 [psi-discussion 第 10 節](https://github.com/OwenWu930302/psi-discussion/tree/main/busi)。
+9. **特徵 loss**（第 8 節）：一致性類（旋轉、彈性變形）整體略升、困難影像明顯改善；**目前整體最高是 Ψ8 加權 + 旋轉一致性 0.8388**（比對照組 +0.011，p = 0.18；比只做 Ψ8 加權 +0.016，p = 0.008）。星形先驗整體顯著下降（−0.010、−0.013）。
 
 ## 模型與公平性
 
@@ -235,14 +236,65 @@ H-SAM 的 12 張低分與 U-KAN 的 15 張低分，每個模型的 Dice（[low_d
 - **同方向不代表救得回來**：Ψ6 方向最一致，但清單只有 64 張，低分 12 張只 +0.005；Ψ8 有改善（+0.058），但 `benign (247)`、`benign (116)`、`malignant (105)` 仍是 0，且被 40 張誤挑的正常影像抵銷。這是一階近似，只說明「加一點權重的那一步」往哪裡走。
 - 參數與 loss 都和 U-KAN 不同，兩個模型只比較正負，不比較大小。
 
+## 8. 特徵 loss — [feat_loss_BUSI.csv](results/analysis/feat_loss_BUSI.csv)
+
+Ψ 加權是「挑影像、加大 loss」；特徵 loss 是直接在 loss 裡加一項，要求預測滿足 Ψ 想檢查的性質（不看標註的一致性，或形狀）。
+每種特徵 loss 做 2 × 2：對照組 / Ψ 專家 × 不加 / 加特徵 loss；其餘設定與第 1 節的模型完全相同（250 epoch、batch 16、同一個亂數種子），測試集 130 張，last。
+
+| 代號 | 參考論文 | 用的方法 | 對應 Ψ |
+|---|---|---|---|
+| `tc1` | Bortsova et al., *Semi-Supervised Medical Image Segmentation via Learning Consistency under Transformations*, MICCAI 2019（[arXiv 1911.01218](https://arxiv.org/abs/1911.01218)） | transformation consistency，轉換改用旋轉 ±15° | Ψ8 |
+| `el1` | 同上 | 同上，論文原本的彈性變形 | Ψ8 |
+| `star5h` | Mirikharaji & Hamarneh, *Star Shape Prior in Fully Convolutional Networks for Skin Lesion Segmentation*, MICCAI 2018（[arXiv 1806.08437](https://arxiv.org/abs/1806.08437)） | star shape prior | Ψ1 |
+
+**與論文相同**
+- `tc1`、`el1`：同一個網路的兩個分支 f(T(x)) 與 T(f(x)) 互相比較，兩邊都回傳梯度；一致性 = 1 − soft IoU（背景、腫瘤平均）；λ = 1。`el1` 的位移場 = 每個像素 U(−1000, 1000) 再以標準差 100 像素高斯平滑（512×512），50% 不變形；預測用最近鄰內插。
+- `star5h`：L_sh = Σ_p Σ_{q∈l_pc} B_pq·\|y_p − P_p\|·\|P_p − P_q\|（B_pq = 1 當 p、q 的標註相同）；只看 p 到中心路上最近的 m = 6 個像素，方向量化成 d = 8 個；β = 5。
+
+**與論文不同的地方**（修改處皆標註，不給選項時與原版完全相同）
+
+| 方法 | 不同處 | 原因 | 程式 |
+|---|---|---|---|
+| 共通 | 論文先監督預訓練再微調；這裡 250 epoch 從頭訓練（`star5h` 除外，見下） | 與 H-SAM 官方設定相同 | — |
+| 共通 | H-SAM 有兩個 decoder：特徵 loss 用與監督 loss 相同的比重 (1 − w)·decoder1 + w·decoder2 | 論文的網路只有一個輸出 | — |
+| `tc1`、`el1` `[特徵loss-tc]` `[特徵loss-elastic]` | 只用有標註的訓練影像（= 論文的 SupTC），沒有額外的未標註影像 | BUSI 訓練集都有標註 | [patch_hsam_feat.py](hsam_extension/patch_hsam_feat.py)、[patch_hsam_feat_tc.py](hsam_extension/patch_hsam_feat_tc.py) |
+| `tc1`、`el1` | 第一個分支不轉換（就是監督 loss 那次 forward）；論文兩個分支各自隨機轉換 | 監督 loss 保持與對照組相同 | 同上 |
+| `tc1` | 轉換用旋轉 ±15°（奇偶 iteration 交替），只算兩邊都在影像內的像素 | 與 Ψ8 相同；論文說明可用其他轉換 | 同上 |
+| `el1` | 影像用 bicubic 內插（論文為 spline） | PyTorch 內建 | [patch_hsam_feat_more.py](hsam_extension/patch_hsam_feat_more.py) |
+| `tc1`、`el1` | `--accum 4`（論文無） | 兩個分支同時保留計算圖，每份改為 4 張才放得下 16 GB 顯示卡；batch 仍為 16 | 同上 |
+| `star5h` `[特徵loss-star]` | 監督 loss 是 H-SAM 原本的 CE + Dice（論文只有 CE）；L_sh 以像素平均（與 CE 同樣的正規化） | 與對照組相同 | [patch_hsam_feat_more.py](hsam_extension/patch_hsam_feat_more.py) |
+| `star5h` | 中心 c = 標註內離邊界最遠的點 | 論文只說由標註自動找 | 同上 |
+| `star5h` | 前 125 epoch 只用監督 loss，後 125 epoch 才加 L_sh（論文：先用 CE 訓練 5 epoch 再加） | 從第 0 個 epoch 就加時模型崩壞（每張都預測為背景，Dice 0），不採用 | [patch_hsam_star_start.py](hsam_extension/patch_hsam_star_start.py) |
+
+訓練腳本：[run_hsam_feat_tc.sh](hsam_extension/run_hsam_feat_tc.sh)（`tc1`）、[run_hsam_feat_fix.sh](hsam_extension/run_hsam_feat_fix.sh)（`star5h`、`el1`）；比較表：[compare_feat_hsam.py](hsam_extension/compare_feat_hsam.py)。
+
+**結果**（p = Wilcoxon 配對檢定；低分 12 張 = baseline 測試集 Dice < 0.5 的 12 張，同第 4、5 節）
+
+| 模型 | Ψ 加權 | 特徵 loss | 測試集 Dice | 比對照組 | p | 比同一個專家 | p | 低分 12 張 | p（比對照組） | Dice < 0.5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `ctrl`（對照組） | — | — | 0.8280 | — | — | — | — | 0.170 | — | 14 |
+| `psi8w3n` | Ψ8 ×3 | — | 0.8230 | −0.0051 | 0.047 | — | — | 0.228 | 0.015 | 13 |
+| `psi1w3n` | Ψ1 ×3 | — | 0.8246 | −0.0034 | 0.29 | — | — | 0.190 | 0.37 | 13 |
+| `ctrl_tc1` | — | 旋轉一致性 | 0.8308 | +0.0027 | 0.88 | — | — | 0.191 | 0.26 | 12 |
+| **`psi8w3n_tc1`** | Ψ8 ×3 | 旋轉一致性 | **0.8388** | **+0.0107** | 0.18 | **+0.0158** | **0.008** | 0.230 | 0.086 | 10 |
+| `ctrl_el1` | — | 彈性變形一致性 | 0.8332 | +0.0052 | 0.20 | — | — | **0.328** | 0.075 | **9** |
+| `psi8w3n_el1` | Ψ8 ×3 | 彈性變形一致性 | 0.8345 | +0.0064 | 0.76 | +0.0115 | 0.25 | 0.260 | 0.028 | 11 |
+| `ctrl_star5h` | — | 星形先驗 | 0.8184 | **−0.0097** | 0.001 | — | — | 0.221 | 0.038 | 12 |
+| `psi1w3n_star5h` | Ψ1 ×3 | 星形先驗 | 0.8153 | **−0.0128** | < 0.001 | −0.0093 | 0.005 | 0.234 | 0.12 | 13 |
+
+- **一致性類（旋轉、彈性變形）有幫助**：4 個模型整體都比對照組高（+0.003 到 +0.011），但都不顯著；進步主要在困難影像，彈性變形讓低分 12 張從 0.170 到 0.328，Dice < 0.5 從 14 張減為 9 張。
+- **Ψ8 加權與旋轉一致性可以疊加**：只加權 0.8230、只加旋轉一致性 0.8308、兩者一起 0.8388，比只加權顯著更好（p = 0.008），是目前所有 H-SAM 模型中最高的。
+- **星形先驗整體顯著變差**：低分影像略升，但其他影像被拉低。BUSI 的惡性腫瘤形狀本來就不規則，要求像星形反而有害。
+- 測試集 Ψ8 的中位數（`psi8_test_median` 欄）：對照組 0.043（[psi-discussion 第 10 節](https://github.com/OwenWu930302/psi-discussion/tree/main/busi)的 `gate_simple_BUSI_percase.csv`），旋轉一致性 0.020–0.023（約減半），彈性變形 0.035–0.036，星形先驗 0.038–0.039：直接要求旋轉一致，Ψ8 降得最多。
+
 ## 資料夾
 
 | 路徑 | 內容 |
 |---|---|
-| [hsam_extension/](hsam_extension/) | 資料轉換、兩個 patch、預測與 Ψ、篩選、記憶體測試、訓練腳本、整理（collect_hsam.py）、分析（analyze_hsam.py）、失敗診斷（diag_npz_hsam.py、run_diag_hsam.sh）、疊合圖（overlay_hsam_ukan.py）、U-KAN 對照（compare_ukan_hsam.py）、Ψ1 / Ψ6 清單的梯度對齊（run_align_hsam.sh） |
+| [hsam_extension/](hsam_extension/) | 資料轉換、兩個 patch、預測與 Ψ、篩選、記憶體測試、訓練腳本、整理（collect_hsam.py）、分析（analyze_hsam.py）、失敗診斷（diag_npz_hsam.py、run_diag_hsam.sh）、疊合圖（overlay_hsam_ukan.py）、U-KAN 對照（compare_ukan_hsam.py）、Ψ1 / Ψ6 清單的梯度對齊（run_align_hsam.sh）、特徵 loss（patch_hsam_feat*.py、patch_hsam_star_start.py、run_hsam_feat_*.sh、compare_feat_hsam.py） |
 | [results/percase/](results/percase/) | 每個模型逐張結果（訓練集 + 測試集）：`dice`（原始解析度）、`dice256`、Ψ1–Ψ10（base 才有 Ψ） |
 | [results/training_logs/](results/training_logs/) | 官方 trainer 的逐迭代紀錄（`_log.txt`）與設定（`_config.txt`） |
-| [results/analysis/](results/analysis/) | 上面各節的表格與圖；檔名、欄位與 psi-weighted-ukan 的 `results/analysis/` 相同（`checkpoint` 皆為 last）；`hard_cases_BUSI.csv` 為第 6 節；`compare_UKAN_HSAM_BUSI.*` 為第 1 節的 U-KAN 對照 |
+| [results/analysis/](results/analysis/) | 上面各節的表格與圖；檔名、欄位與 psi-weighted-ukan 的 `results/analysis/` 相同（`checkpoint` 皆為 last）；`hard_cases_BUSI.csv` 為第 6 節；`compare_UKAN_HSAM_BUSI.*` 為第 1 節的 U-KAN 對照；`feat_loss_BUSI.csv` 為第 8 節 |
 | [results/examples/](results/examples/) | 第 6 節的疊合圖：`low_dice_overview.jpg`（一覽）、`low_dice/`（每張影像 8 個模型） |
 | [results/diagnostics/](results/diagnostics/) | 第 7 節：每個模型的 `per_case.csv`、`summary.json`（教授程式的輸出；`base_last_psi8_rotation`、`base_last_psi1_convex`、`base_last_psi6_cc` = baseline，梯度對齊分別用 Ψ8、Ψ1、Ψ6 清單；`ctrl_last` 與 `psi*w3n_last` = 對照組與專家的失敗類型），`selftest.txt` |
 | [weight_lists/](weight_lists/) | Ψ 篩選結果（`proxy_selection_busi.csv`）與三份加權清單 |
@@ -258,6 +310,12 @@ nohup bash run_hsam_busi.sh > run_hsam_busi.log 2>&1 &          # 5 個模型，
 python collect_hsam.py --base .. --repo <本倉庫> --masks <inputs/busi/masks/0>
 python hsam_extension/analyze_hsam.py --ukan_repo ../psi-weighted-ukan   # 在本倉庫根目錄
 bash run_diag_hsam.sh > run_diag_hsam.log 2>&1   # H-SAM 資料夾：失敗診斷 + 疊合圖（需 psi-discussion 的 failure_diagnostics.py、name_cases.py）
+# 第 8 節 特徵 loss（H-SAM 資料夾）
+python patch_hsam_feat.py && python patch_hsam_feat_tc.py && python patch_hsam_feat_more.py && python patch_hsam_star_start.py
+nohup bash run_hsam_feat_tc.sh > run_hsam_feat_tc.log 2>&1 &     # ctrl_tc1、psi8w3n_tc1，約 11 小時
+nohup bash run_hsam_feat_fix.sh > run_hsam_feat_fix.log 2>&1 &   # ctrl_star5h、psi1w3n_star5h、ctrl_el1、psi8w3n_el1，約 18 小時
+python collect_hsam.py --base .. --repo <本倉庫> --masks <inputs/busi/masks/0> --models ctrl_tc1 psi8w3n_tc1 ctrl_el1 psi8w3n_el1 ctrl_star5h psi1w3n_star5h
+python compare_feat_hsam.py --out ../outputs --tag tc1 el1 star5h:psi1w3n --repo <本倉庫>
 ```
 
 環境：Python 3.10、torch 2.2.0 + cu118、官方 requirements（不含 mmcv 等未使用的套件）。

@@ -1,0 +1,6 @@
+﻿model,weighting,feature_loss,test_dice,delta_vs_ctrl,p_vs_ctrl,delta_vs_expert,p_vs_expert,low12_dice,low12_delta_vs_ctrl,low12_p_vs_ctrl,n_below_05,psi8_test_median
+busi_HSAM_ctrl,none,none,0.8280,,,,,0.1698,,,14,
+busi_HSAM_psi8w3n,psi8 x3,none,0.8230,-0.0051,0.0471,,,0.2282,0.0584,0.0152,13,
+busi_HSAM_ctrl_focal,none,focal,0.8211,-0.0070,0.7820,,,0.2047,0.0349,0.1731,14,0.0358
+busi_HSAM_ctrl_tversky,none,tversky,0.8309,0.0029,0.5701,,,0.2364,0.0666,0.0858,12,0.0412
+busi_HSAM_ctrl_boundary2,none,boundary2,0.8291,0.0011,0.6475,,,0.2446,0.0748,0.3139,13,0.0380

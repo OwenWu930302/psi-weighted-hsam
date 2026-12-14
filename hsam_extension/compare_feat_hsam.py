@@ -3,7 +3,7 @@
   ctrl、<expert>（已有）與 ctrl_<tag>、<expert>_<tag>（加特徵 loss）；--expert 預設 psi8w3n（Ψ1 的星形先驗用 psi1w3n）
   Dice = 原始解析度逐張 Dice（同 models_BUSI.csv）；low12 = baseline 測試集 Dice < 0.5 的 12 張（同第 4、5 節）
   p = Wilcoxon 配對檢定；psi8_test_median = 測試集 Ψ8 中位數（加了旋轉一致性，預期會變小）
-輸出：每個 --tag 印一個表（還沒訓練的模型略過）；--repo 有給時把所有 --tag 合成一個 <repo>/results/analysis/<--csv>（預設 feat_loss_BUSI.csv，只留必要欄位）
+輸出：每個 --tag 印一個表（還沒訓練的模型略過）；--repo 有給時把所有 --tag 合成一個 <repo>/results/analysis/<--csv>（預設 loss_BUSI.csv，只留必要欄位；loss = 加上或換掉的 loss，loss_type = feature / segmentation）
 --tag 可給多個，寫成 tag 或 tag:專家（例如 tc1:psi8w3n star5h:psi1w3n）；沒寫專家時用 --expert
 用法（H-SAM 資料夾）：python compare_feat_hsam.py --out ../outputs --tag tc1 [--expert psi8w3n] [--repo ~/桌面/論文/psi-weighted-hsam]
 """
@@ -17,7 +17,7 @@ from scipy.stats import wilcoxon
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', default='../outputs')
 ap.add_argument('--tag', nargs='+', default=['rot1'])
-ap.add_argument('--csv', default='feat_loss_BUSI.csv', help='--repo 時的輸出檔名')
+ap.add_argument('--csv', default='loss_BUSI.csv', help='--repo 時的輸出檔名')
 ap.add_argument('--repo', default=None)
 ap.add_argument('--expert', default='psi8w3n', help='加權專家：psi8w3n、psi1w3n、psi6w3n')
 args = ap.parse_args()
@@ -67,6 +67,9 @@ if args.repo:
     S = pd.concat(ALL).drop_duplicates('model').reindex(columns=COLS)
     S['order'] = (S.feature_loss != 'none').astype(int)
     S = S.sort_values(['order'], kind='stable').drop(columns='order')
+    TYPE = {'tc1': 'feature', 'el1': 'feature', 'star5h': 'feature', 'focal': 'segmentation', 'tversky': 'segmentation', 'boundary2': 'segmentation'}
+    S = S.rename(columns={'feature_loss': 'loss'})                       # 統一格式：loss = 加上或換掉的 loss，loss_type = 特徵 / 分割
+    S.insert(S.columns.get_loc('loss') + 1, 'loss_type', S['loss'].map(lambda v: 'none' if v == 'none' else TYPE.get(v, 'other')))
     f = os.path.join(os.path.expanduser(args.repo), 'results', 'analysis', args.csv)
     S.to_csv(f, index=False, encoding='utf-8-sig', float_format='%.4f')
     print(f'→ {f}')

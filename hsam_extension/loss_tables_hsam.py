@@ -15,6 +15,8 @@ results/losses/：每種 loss 一個逐張 CSV、彙整、困難樣本、方法�
       delta_weight  weight_loss − loss（同一個 loss 下，加權的效果）
   summary_BUSI.csv：每個 loss × Ψ × 組別（all / prominent / not_prominent / low_dice）的平均、差值、Wilcoxon p、變好 / 變差張數
   hard_cases_BUSI.csv：困難樣本 = baseline 或 ctrl 的 Dice < 0.5，每個模型的 Dice 與 < 0.5 的模型數
+  low_dice_BUSI.csv：低分 12 張（baseline Dice < 0.5）在每個 loss × Ψ 的前後：ctrl → 只加 loss → 加權 + loss
+      delta_total = weight_loss − ctrl（兩者都加的總改善）；rescued = ctrl < 0.5 且 weight_loss ≥ 0.5
   methods.txt：每種 loss 的做法、論文、連結、程式
 用法（H-SAM 資料夾）：python loss_tables_hsam.py --out ../outputs --repo ~/桌面/論文/psi-weighted-hsam
 """
@@ -96,10 +98,20 @@ for L, js in LOSSES.items():
             SUM.append(r)
     P = pd.concat(rows, ignore_index=True)
     P.to_csv(os.path.join(D, f'{L}_BUSI_percase.csv'), index=False, encoding='utf-8-sig', float_format='%.4f')
+    ALL.append(P[P.low_dice == 'yes'].assign(loss_name=L))
     print(f'{L}：{len(P)} 列（Ψ {js}）')
 
 S = pd.DataFrame(SUM)
 S.to_csv(os.path.join(D, 'summary_BUSI.csv'), index=False, encoding='utf-8-sig', float_format='%.4f')
+
+# 低分 12 張的前後（每個 loss × Ψ）
+LD = pd.concat(ALL, ignore_index=True)
+LD['delta_total'] = LD['weight_loss'] - LD['ctrl']
+LD['rescued'] = np.where(LD.weight_loss.isna(), '', np.where((LD.ctrl < 0.5) & (LD.weight_loss >= 0.5), 'yes', 'no'))
+LD = LD[['loss_name', 'psi', 'case', 'prominent', 'baseline_dice', 'ctrl', 'loss', 'weight', 'weight_loss',
+         'delta_loss', 'delta_weight', 'delta_total', 'rescued']].rename(columns={'loss_name': 'loss_type', 'loss': 'loss_only'})
+LD = LD.sort_values(['loss_type', 'psi', 'baseline_dice'], kind='stable')
+LD.to_csv(os.path.join(D, 'low_dice_BUSI.csv'), index=False, encoding='utf-8-sig', float_format='%.4f')
 
 # 困難樣本：baseline 或 ctrl < 0.5
 M = pd.DataFrame({k: v.reindex(te) for k, v in MODELS.items() if v is not None})

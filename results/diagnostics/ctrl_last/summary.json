@@ -18,5 +18,86 @@
     "2": 0.9692307692307692,
     "3": 0.9692307692307692,
     "5": 0.9692307692307692
+  },
+  "alignment_on_failures": {
+    "rho_max": 0.9534892024011785,
+    "rho_G": -0.5624950817918856,
+    "A": -0.018706529491598546,
+    "gain_x_M": 7.120312883264791e-07,
+    "coverage": -0.42158970487091924
+  },
+  "frac_failures_with_A_positive": 0.07142857142857142,
+  "frac_failures_with_rho_max_positive": 1.0,
+  "control_alignment_on_failures": {
+    "rho_max": 0.9591527358243278,
+    "rho_G": -0.45182517078697754,
+    "A": -0.00260079916176036
+  },
+  "features": {
+    "psi1_convex": {
+      "auroc": 0.9285714285714286,
+      "auroc_ci95": [
+        0.8774168719211823,
+        0.9722906403940886
+      ],
+      "tau": 1.0600063755189408,
+      "tpr": 0.9285714285714286,
+      "fpr": 0.22413793103448276,
+      "precision": 0.3333333333333333,
+      "n_flagged": 39,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.8888888888888888,
+        "wrong-choice": 1.0,
+        "missed": 1.0
+      }
+    },
+    "psi6_cc": {
+      "auroc": 0.7613916256157636,
+      "auroc_ci95": [
+        0.6329818349753694,
+        0.8932112068965518
+      ],
+      "tau": 0.0,
+      "tpr": 0.6428571428571429,
+      "fpr": 0.16379310344827586,
+      "precision": 0.32142857142857145,
+      "n_flagged": 28,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.6666666666666666,
+        "wrong-choice": 1.0,
+        "missed": 0.5
+      }
+    },
+    "psi8_rotation": {
+      "auroc": 0.9365763546798029,
+      "auroc_ci95": [
+        0.8755695812807882,
+        0.9846213054187192
+      ],
+      "tau": 0.0594593594594594,
+      "tpr": 1.0,
+      "fpr": 0.27586206896551724,
+      "precision": 0.30434782608695654,
+      "n_flagged": 46,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 1.0,
+        "wrong-choice": 1.0,
+        "missed": 1.0
+      }
+    }
+  },
+  "detection_ceiling": {
+    "nu_TPR_of_shape_flags": 0.9285714285714286,
+    "FPR_of_shape_flags": 0.2672413793103448,
+    "n_failures_inside_V": 1,
+    "n_nonfailures_inside_V": 85,
+    "auroc_within_V": {
+      "psi1_convex": 1.0,
+      "psi6_cc": 0.5,
+      "psi8_rotation": 0.9176470588235294
+    }
   }
 }

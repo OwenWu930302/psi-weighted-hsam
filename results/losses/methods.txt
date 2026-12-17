@@ -1,0 +1,81 @@
+H-SAM（BUSI）：Ψ 加權 + 各種 loss 的方法與論文
+==================================================
+
+共同設定
+  模型：H-SAM（Cheng et al., Unleashing the Potential of SAM for Medical Adaptation via Hierarchical Decoding, CVPR 2024）
+        https://arxiv.org/abs/2403.18271   程式 https://github.com/Cccccczh404/H-SAM
+  原本的 loss：0.1 × CE + 0.9 × Dice，兩個 decoder 依 epoch 加權；250 epoch、batch 16、同一個亂數種子
+  ctrl：對照組（逐張計算 loss，權重全 1）；baseline：H-SAM 官方原版
+  測試集 130 張，結果取最後一個 epoch（last）
+  每種 loss 都只在 H-SAM 的 loss 加一項或換一項，其餘與 ctrl 完全相同；修改處在程式中標 [特徵loss-…] 或 [loss替換]
+
+Ψ 加權（本研究的方法）
+  用 baseline 對訓練影像的預測算 Ψ（不看標註），Ψ 超過門檻的影像放進加權清單，loss × 3，再除以張數（÷n）
+  Ψ1 凸包比（psi1_convex）、Ψ6 連通元件（psi6_cc）、Ψ8 旋轉一致性（psi8_rotation）
+  模型名稱：psi8w3n = Ψ8 加權 ×3 ÷n；psi8w3n_<loss> = Ψ8 加權 + 該 loss
+  prominent：測試影像的 baseline Ψ 超過同一個門檻（門檻 = 訓練集加權清單的最小 Ψ）
+             → 用來看「門檻挑出來的影像在加權後有沒有變好」（summary_BUSI.csv 的 prominent 組、delta_weight）
+  程式：hsam_extension/patch_hsam_weighted.py
+
+各種 loss
+--------
+tc1  旋轉一致性（特徵 loss，加一項，對應 Ψ8）
+  Bortsova et al., Semi-Supervised Medical Image Segmentation via Learning Consistency under Transformations, MICCAI 2019
+  https://arxiv.org/abs/1911.01218
+  加 1 × [1 − soft IoU(T(f(x)), f(T(x)))]，T = 旋轉 ±15°
+  程式：hsam_extension/patch_hsam_feat.py、patch_hsam_feat_tc.py
+
+el1  彈性變形一致性（特徵 loss，加一項，對應 Ψ8）
+  同上論文（論文原本的彈性變形）
+  https://arxiv.org/abs/1911.01218
+  程式：hsam_extension/patch_hsam_feat_more.py
+
+star5h  星形先驗（特徵 loss，加一項，對應 Ψ1）
+  Mirikharaji & Hamarneh, Star Shape Prior in Fully Convolutional Networks for Skin Lesion Segmentation, MICCAI 2018
+  https://arxiv.org/abs/1806.08437
+  加 5 × L_sh，後 125 epoch 才加
+  程式：hsam_extension/patch_hsam_feat_more.py、patch_hsam_star_start.py
+
+focal  Focal loss（分割 loss，CE 換成 Focal）
+  Lin et al., Focal Loss for Dense Object Detection, ICCV 2017
+  https://arxiv.org/abs/1708.02002   原作者程式 https://github.com/facebookresearch/Detectron
+  γ = 2，α 用 H-SAM 原作者 utils.Focal_loss 的預設
+  程式：hsam_extension/patch_hsam_loss.py
+
+tversky  Tversky loss（分割 loss，Dice 的腫瘤類換成 Tversky）
+  Salehi et al., Tversky loss function for image segmentation using 3D fully convolutional deep networks, MLMI 2017
+  https://arxiv.org/abs/1706.05721
+  α = 0.3、β = 0.7
+  程式：hsam_extension/patch_hsam_loss.py
+
+boundary2  Boundary loss（分割 loss，加一項）
+  Kervadec et al., Boundary loss for highly unbalanced segmentation, MIDL 2019 / MedIA 2021
+  https://arxiv.org/abs/1812.07032   原作者程式 https://github.com/LIVIAETS/boundary-loss
+  論文的 increase 排程（α 從 0.01 每個 epoch 加 0.01）；φ 除以每張的 max|φ|（論文沒有，避免崩壞）
+  程式：hsam_extension/patch_hsam_loss.py、patch_hsam_boundary2.py
+
+jepaours  JEPA 特徵 loss，老師 = 我們預訓練的 JEPA 編碼器（特徵 loss，加一項）
+  第 1 段：預訓練編碼器（參考 US-JEPA）
+    Radhachandran et al., US-JEPA: A Joint Embedding Predictive Architecture for Ultrasound, arXiv 2026
+    https://arxiv.org/abs/2602.19322
+    用教授 jepa_expert_pipeline.py 的第 1 步，以 BUSI 訓練集 517 張（不含測試集）訓練小型 ViT（6 層、192 維）→ jepa.pt
+  第 2 段：訓練 H-SAM 時加 JEPA 分支（參考 FS-JEPA，把 KAN U-net 換成 H-SAM）
+    Liu et al., Predicting Functions, Not Features: KANs with Function-Space Joint-Embedding Predictive Learning for Medical Image Segmentation, arXiv 2026
+    https://arxiv.org/abs/2608.12050
+    影像遮掉 4 個區塊 → H-SAM 編碼器 → 教授的 Predictor 猜被遮住區塊的特徵 → 和固定老師（jepa.pt）看完整影像的特徵比 SmoothL1
+    總 loss = 原本的 loss + 1 × JEPA loss；推論時拿掉 JEPA 分支
+  JEPA 的基本做法：Assran et al., Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture (I-JEPA), CVPR 2023
+    https://arxiv.org/abs/2301.08243
+  使用教授程式的元件：JEPA、Predictor、sample_block_masks（jepa_expert_pipeline.py，未修改）
+  程式：hsam_extension/patch_hsam_jepa.py
+
+jepaema  JEPA 特徵 loss，老師 = H-SAM 編碼器的 EMA 複本（對照，FS-JEPA 原本的做法）
+  其餘同 jepaours
+  程式：hsam_extension/patch_hsam_jepa.py（--jepa_teacher ema）
+
+檔案
+----
+<loss>_BUSI_percase.csv  每種 loss 一個：每個 Ψ × 每張測試影像的 Ψ 值、prominent、各模型 Dice、delta_loss、delta_weight
+summary_BUSI.csv         每種 loss × Ψ × 組別（all / prominent / not_prominent / low_dice）：平均、差值、Wilcoxon p
+hard_cases_BUSI.csv      困難樣本（baseline 或 ctrl 的 Dice < 0.5）：每個模型的 Dice
+diag_BUSI.csv            教授 failure_diagnostics.py 的結果：失敗類型、Ψ 的 AUROC、Ψ8 清單的梯度對齊

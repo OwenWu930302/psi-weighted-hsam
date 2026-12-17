@@ -1,0 +1,89 @@
+{
+  "n_cases": 130,
+  "n_failures": 11,
+  "delta": 0.5,
+  "failure_types": {
+    "delineation": 8,
+    "wrong-choice": 0,
+    "missed": 3
+  },
+  "recall_at_k_on_failures": {
+    "1": 0.7272727272727273,
+    "2": 0.7272727272727273,
+    "3": 0.7272727272727273,
+    "5": 0.7272727272727273
+  },
+  "recall_at_k_on_all": {
+    "1": 0.9615384615384616,
+    "2": 0.9769230769230769,
+    "3": 0.9769230769230769,
+    "5": 0.9769230769230769
+  },
+  "features": {
+    "psi1_convex": {
+      "auroc": 0.9014514896867838,
+      "auroc_ci95": [
+        0.8135790679908327,
+        0.9679335370511841
+      ],
+      "tau": 1.0600063755189408,
+      "tpr": 0.8181818181818182,
+      "fpr": 0.29411764705882354,
+      "precision": 0.20454545454545456,
+      "n_flagged": 44,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.75,
+        "wrong-choice": null,
+        "missed": 1.0
+      }
+    },
+    "psi6_cc": {
+      "auroc": 0.8105423987776929,
+      "auroc_ci95": [
+        0.6386459129106188,
+        0.9702349121466769
+      ],
+      "tau": 0.0,
+      "tpr": 0.7272727272727273,
+      "fpr": 0.23529411764705882,
+      "precision": 0.2222222222222222,
+      "n_flagged": 36,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.625,
+        "wrong-choice": null,
+        "missed": 1.0
+      }
+    },
+    "psi8_rotation": {
+      "auroc": 0.8674560733384262,
+      "auroc_ci95": [
+        0.7417876241405653,
+        0.9599025974025973
+      ],
+      "tau": 0.0594593594594594,
+      "tpr": 0.9090909090909091,
+      "fpr": 0.3025210084033613,
+      "precision": 0.21739130434782608,
+      "n_flagged": 46,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.875,
+        "wrong-choice": null,
+        "missed": 1.0
+      }
+    }
+  },
+  "detection_ceiling": {
+    "nu_TPR_of_shape_flags": 0.9090909090909091,
+    "FPR_of_shape_flags": 0.35294117647058826,
+    "n_failures_inside_V": 1,
+    "n_nonfailures_inside_V": 77,
+    "auroc_within_V": {
+      "psi1_convex": 0.961038961038961,
+      "psi6_cc": 0.5,
+      "psi8_rotation": 0.961038961038961
+    }
+  }
+}

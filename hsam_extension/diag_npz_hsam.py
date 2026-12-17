@@ -5,6 +5,7 @@
   gts：標註縮到 256×256（最近鄰）；preds = probs ≥ 0.5（兩類 softmax 的 argmax）
   cases：影像名稱（failure_diagnostics 不讀；name_cases.py 用來把編號換回名稱）
   --features：features (N,3) = psi1_convex、psi6_cc、psi8_rotation，取自 baseline 的 percase_last.csv（不看標註）
+             --feat_from <模型> 改取該模型自己的 percase_last.csv（驗證新模型：Ψ 由它自己的預測算出）
   --grads：每張影像的梯度（failure_diagnostics.extract_grads，batch 1）
       loss = 官方訓練 loss：(1 − w)·L(decoder1, 128×128 標註) + w·L(decoder2, 512×512 標註)，L = 0.1·CE + 0.9·Dice，
              w = 0.6^(0.99^249)（最後一個 epoch 的權重）；推論模式（mode='test'，不加訓練時的隨機雜訊）
@@ -41,6 +42,7 @@ ap.add_argument('--data', default=None, help='預設 <base>/data/busi')
 ap.add_argument('--ckpt', default='checkpoints/sam_vit_b_01ec64.pth')
 ap.add_argument('--epoch', type=int, default=249)
 ap.add_argument('--features', action='store_true')
+ap.add_argument('--feat_from', default='base', help='Ψ 特徵取自哪個模型的 percase_last.csv（預設 base；驗證新模型時用它自己；也可直接給 .csv 路徑）')
 ap.add_argument('--grads', action='store_true')
 ap.add_argument('--flag_list', default=None, help='預設 <base>/psi_lists/wcases_busi_psi8_rotation.csv')
 ap.add_argument('--wfactor', type=float, default=3.0)
@@ -103,10 +105,11 @@ dd = [2 * (p & g).sum() / max(p.sum() + g.sum(), 1) for p, g in zip(out['preds']
 print(f'測試集 {len(te)} 張，256×256 平均 Dice {np.mean(dd):.4f}，Dice < 0.5 有 {int((np.array(dd) < 0.5).sum())} 張')
 
 if args.features:
-    f = pd.read_csv(os.path.join(B, 'outputs', 'busi_HSAM_base', 'percase_last.csv')).set_index('case')
+    FF = args.feat_from if args.feat_from.endswith('.csv') else os.path.join(B, 'outputs', f'busi_HSAM_{args.feat_from}', 'percase_last.csv')
+    f = pd.read_csv(FF).set_index('case')
     out['features'] = f.loc[te, FEATS].to_numpy(float)
     out['feature_names'] = np.array(FEATS)
-    print(f'Ψ 特徵：{FEATS}（busi_HSAM_base/percase_last.csv）')
+    print(f'Ψ 特徵：{FEATS}（{FF}）')
 
 if args.grads:
     spec = importlib.util.spec_from_file_location('fd', args.diag)

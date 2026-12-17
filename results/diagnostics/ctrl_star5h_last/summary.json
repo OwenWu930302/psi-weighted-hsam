@@ -1,0 +1,103 @@
+{
+  "n_cases": 130,
+  "n_failures": 12,
+  "delta": 0.5,
+  "failure_types": {
+    "delineation": 5,
+    "wrong-choice": 2,
+    "missed": 5
+  },
+  "recall_at_k_on_failures": {
+    "1": 0.4166666666666667,
+    "2": 0.5,
+    "3": 0.5833333333333334,
+    "5": 0.5833333333333334
+  },
+  "recall_at_k_on_all": {
+    "1": 0.9307692307692308,
+    "2": 0.9538461538461539,
+    "3": 0.9615384615384616,
+    "5": 0.9615384615384616
+  },
+  "alignment_on_failures": {
+    "rho_max": 0.8685366275841925,
+    "rho_G": 0.0893086254592967,
+    "A": 0.006808671607031565,
+    "gain_x_M": 3.30726449625685e-05,
+    "coverage": 0.5210670127598791
+  },
+  "frac_failures_with_A_positive": 0.5833333333333334,
+  "frac_failures_with_rho_max_positive": 1.0,
+  "control_alignment_on_failures": {
+    "rho_max": 0.5658698356781366,
+    "rho_G": 0.09934242948982559,
+    "A": 0.0041476102997973
+  },
+  "features": {
+    "psi1_convex": {
+      "auroc": 0.9011299435028248,
+      "auroc_ci95": [
+        0.8298022598870056,
+        0.963276836158192
+      ],
+      "tau": 1.0600063755189408,
+      "tpr": 0.8333333333333334,
+      "fpr": 0.1694915254237288,
+      "precision": 0.3333333333333333,
+      "n_flagged": 30,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.8,
+        "wrong-choice": 1.0,
+        "missed": 0.8
+      }
+    },
+    "psi6_cc": {
+      "auroc": 0.599223163841808,
+      "auroc_ci95": [
+        0.4745762711864407,
+        0.7351694915254238
+      ],
+      "tau": 0.0,
+      "tpr": 0.25,
+      "fpr": 0.06779661016949153,
+      "precision": 0.2727272727272727,
+      "n_flagged": 11,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 0.0,
+        "wrong-choice": 1.0,
+        "missed": 0.2
+      }
+    },
+    "psi8_rotation": {
+      "auroc": 0.9484463276836158,
+      "auroc_ci95": [
+        0.8940501412429378,
+        0.9887005649717514
+      ],
+      "tau": 0.0594593594594594,
+      "tpr": 1.0,
+      "fpr": 0.2457627118644068,
+      "precision": 0.2926829268292683,
+      "n_flagged": 41,
+      "tau_source": "given",
+      "tpr_by_failure_type": {
+        "delineation": 1.0,
+        "wrong-choice": 1.0,
+        "missed": 1.0
+      }
+    }
+  },
+  "detection_ceiling": {
+    "nu_TPR_of_shape_flags": 0.8333333333333334,
+    "FPR_of_shape_flags": 0.19491525423728814,
+    "n_failures_inside_V": 2,
+    "n_nonfailures_inside_V": 95,
+    "auroc_within_V": {
+      "psi1_convex": 0.8368421052631579,
+      "psi6_cc": 0.5,
+      "psi8_rotation": 0.9578947368421052
+    }
+  }
+}

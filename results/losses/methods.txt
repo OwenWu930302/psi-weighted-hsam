@@ -54,28 +54,10 @@ boundary2  Boundary loss（分割 loss，加一項）
   論文的 increase 排程（α 從 0.01 每個 epoch 加 0.01）；φ 除以每張的 max|φ|（論文沒有，避免崩壞）
   程式：hsam_extension/patch_hsam_loss.py、patch_hsam_boundary2.py
 
-jepaours  JEPA 特徵 loss，老師 = 我們預訓練的 JEPA 編碼器（特徵 loss，加一項）
-  第 1 段：預訓練編碼器（參考 US-JEPA）
-    Radhachandran et al., US-JEPA: A Joint Embedding Predictive Architecture for Ultrasound, arXiv 2026
-    https://arxiv.org/abs/2602.19322
-    用教授 jepa_expert_pipeline.py 的第 1 步，以 BUSI 訓練集 517 張（不含測試集）訓練小型 ViT（6 層、192 維）→ jepa.pt
-  第 2 段：訓練 H-SAM 時加 JEPA 分支（參考 FS-JEPA，把 KAN U-net 換成 H-SAM）
-    Liu et al., Predicting Functions, Not Features: KANs with Function-Space Joint-Embedding Predictive Learning for Medical Image Segmentation, arXiv 2026
-    https://arxiv.org/abs/2608.12050
-    影像遮掉 4 個區塊 → H-SAM 編碼器 → 教授的 Predictor 猜被遮住區塊的特徵 → 和固定老師（jepa.pt）看完整影像的特徵比 SmoothL1
-    總 loss = 原本的 loss + 1 × JEPA loss；推論時拿掉 JEPA 分支
-  JEPA 的基本做法：Assran et al., Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture (I-JEPA), CVPR 2023
-    https://arxiv.org/abs/2301.08243
-  使用教授程式的元件：JEPA、Predictor、sample_block_masks（jepa_expert_pipeline.py，未修改）
-  程式：hsam_extension/patch_hsam_jepa.py
-
-jepaema  JEPA 特徵 loss，老師 = H-SAM 編碼器的 EMA 複本（對照，FS-JEPA 原本的做法）
-  其餘同 jepaours
-  程式：hsam_extension/patch_hsam_jepa.py（--jepa_teacher ema）
-
 檔案
 ----
 <loss>_BUSI_percase.csv  每種 loss 一個：每個 Ψ × 每張測試影像的 Ψ 值、prominent、各模型 Dice、delta_loss、delta_weight
-summary_BUSI.csv         每種 loss × Ψ × 組別（all / prominent / not_prominent / low_dice）：平均、差值、Wilcoxon p
+summary_BUSI.csv         同一種 loss 下 Ψ 加權的效果：每種 loss × Ψ × 組別（all / prominent / low_dice）
 hard_cases_BUSI.csv      困難樣本（baseline 或 ctrl 的 Dice < 0.5）：每個模型的 Dice
+low_dice_BUSI.csv        低分 12 張的前後：ctrl → 只加 loss → 加權 + loss
 diag_BUSI.csv            教授 failure_diagnostics.py 的結果：失敗類型、Ψ 的 AUROC、Ψ8 清單的梯度對齊

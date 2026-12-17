@@ -1,7 +1,7 @@
 """
-第 9 節的兩張圖，讀 results/losses/<loss>_BUSI_percase.csv（loss_tables_hsam.py 產生）
-  losses_all_BUSI.png ：全部 H-SAM 模型一覽（第 8、9 節）。左 = 測試集 130 張，右 = 低分 12 張
-  wloss_BUSI.png      ：每種 loss 下 Ψ 加權的效果。左 = 全部 130 張，中 = prominent（Ψ 超過門檻），右 = 低分 12 張；
+第 8、9 節的兩張圖，讀 results/losses/ 的 <loss>_BUSI_percase.csv 與 summary_BUSI.csv（loss_tables_hsam.py 產生）
+  results/analysis/loss_BUSI.png ：全部 H-SAM 模型一覽（第 8、9 節）。左 = 測試集 130 張，右 = 低分 12 張
+  results/losses/wloss_BUSI.png  ：每種 loss 下 Ψ 加權的效果。左 = 全部 130 張，中 = prominent（Ψ 超過門檻），右 = 低分 12 張；
                         每組左 = 只加 loss、右 = Ψ 加權 + loss，上方 = 差值與 p（Wilcoxon）
 用法（本倉庫根目錄）：python hsam_extension/plot_wloss_hsam.py
 """
@@ -104,8 +104,9 @@ fig.suptitle(f'All H-SAM models on BUSI: Ψ8 weighting + rotation consistency is
              'dark = control, light = Ψ expert (×3 weighting); dashed = control; * = p < 0.05 vs control (Wilcoxon); last epoch',
              x=0.01, y=0.99, ha='left', va='top', fontsize=10, color=INK)
 fig.subplots_adjust(left=0.23, right=0.985, top=0.89, bottom=0.09, wspace=0.08)
-fig.savefig(os.path.join(R, 'losses_all_BUSI.png'), dpi=150, facecolor='white')
-print('→', os.path.join(R, 'losses_all_BUSI.png'))
+F1 = os.path.join(R, '..', 'analysis', 'loss_BUSI.png')
+fig.savefig(F1, dpi=150, facecolor='white')
+print('→', F1)
 
 # ---------- 圖 2：每種 loss 下 Ψ 加權的效果 ----------
 PAIRS = [('no loss', None, 'psi8'), ('rotation\nconsistency', 'tc1', 'psi8'), ('rotation\nconsistency', 'tc1', 'psi1'),
@@ -119,11 +120,8 @@ for ax, key, title, lo, hi in ((axes[0], 'all', 'All 130 test images', 0.80, 0.8
                                (axes[1], 'prominent', 'Prominent images (Ψ above the weighting-list threshold)', 0.50, 0.76),
                                (axes[2], 'low_dice', 'Hardest 12 images (baseline Dice < 0.5)', 0.0, 0.42)):
     for i, (lab, L, j) in enumerate(PAIRS):
-        r = S[(S.loss == (L or 'tc1')) & (S.psi == j) & (S.group == key)].iloc[0]
-        if L:
-            v0, v1, d, p = r.loss_dice, r.weight_loss, r.delta_weight, r.p_weight
-        else:                                    # 沒有 loss：對照組 vs Ψ 專家
-            v0, v1, d, p = r.ctrl, r.weight, r.delta_weight_noloss, r.p_weight_noloss
+        r = S[(S.loss == (L or 'none')) & (S.psi == j) & (S.group == key)].iloc[0]   # none = 對照組 vs Ψ 專家
+        v0, v1, d, p = r.loss_only, r.weight_loss, r.delta_weight, r.p_weight
         col = COL[TYPE.get(L, 'none')]
         ax.bar(i - W / 2, v0 - lo, W, bottom=lo, color=col, zorder=3)
         ax.bar(i + W / 2, v1 - lo, W, bottom=lo, color=col, alpha=0.5, zorder=3)

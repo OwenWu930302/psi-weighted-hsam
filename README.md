@@ -271,13 +271,13 @@ H-SAM 的 12 張低分與 U-KAN 的 15 張低分，每個模型的 Dice（[low_d
 | `boundary2` | 論文的 increase 排程：原本的 loss 權重固定 1，α 從 0.01 起每個 epoch 加 0.01，到 1 為止 | 論文預設的 rebalance 在 α ≈ 0.3（epoch 30）時崩壞（每張都預測為背景，Dice 0），舊模型 `ctrl_boundary` 不採用 | [patch_hsam_boundary2.py](hsam_extension/patch_hsam_boundary2.py) |
 | `boundary2` | φ 除以每張影像的 max\|φ\|，縮到 [−1, 1]（**論文沒有**） | 論文以像素為單位，φ 可達 100 以上，α·L_B 遠大於原本的 loss（約 0.5） | 同上 |
 
-訓練腳本：[run_hsam_feat_tc.sh](hsam_extension/run_hsam_feat_tc.sh)（`ctrl_tc1`、`psi8w3n_tc1`）、[run_hsam_feat_other.sh](hsam_extension/run_hsam_feat_other.sh)（`psi1w3n_tc1`、`psi6w3n_tc1`）、[run_hsam_feat_fix.sh](hsam_extension/run_hsam_feat_fix.sh)（`star5h`、`el1`）、[run_hsam_loss.sh](hsam_extension/run_hsam_loss.sh)（`focal`、`tversky`）、[run_hsam_boundary2.sh](hsam_extension/run_hsam_boundary2.sh)（`boundary2`）；比較表：[compare_feat_hsam.py](hsam_extension/compare_feat_hsam.py)；圖：[plot_loss_hsam.py](hsam_extension/plot_loss_hsam.py)。
+訓練腳本：[run_hsam_feat_tc.sh](hsam_extension/run_hsam_feat_tc.sh)（`ctrl_tc1`、`psi8w3n_tc1`）、[run_hsam_feat_other.sh](hsam_extension/run_hsam_feat_other.sh)（`psi1w3n_tc1`、`psi6w3n_tc1`）、[run_hsam_feat_fix.sh](hsam_extension/run_hsam_feat_fix.sh)（`star5h`、`el1`）、[run_hsam_loss.sh](hsam_extension/run_hsam_loss.sh)（`focal`、`tversky`）、[run_hsam_boundary2.sh](hsam_extension/run_hsam_boundary2.sh)（`boundary2`）；比較表：[compare_feat_hsam.py](hsam_extension/compare_feat_hsam.py)；圖：[plot_loss_hsam.py](hsam_extension/plot_loss_hsam.py)（psi_tc_BUSI.png）、[plot_wloss_hsam.py](hsam_extension/plot_wloss_hsam.py)（loss_BUSI.png）。
 
 **8.3 結果**（p = Wilcoxon 配對檢定；低分 12 張 = baseline 測試集 Dice < 0.5 的 12 張，同第 4、5 節）
 
 ![loss](results/analysis/loss_BUSI.png)
 
-**圖怎麼讀**：每一列一個模型；顏色 = loss 類型（橘 = 沒有加 loss、紫 = 特徵 loss、綠 = 分割 loss），深色 = 對照組、淺色 = Ψ 專家；虛線 = 對照組；* = 與對照組比 p < 0.05。
+**圖怎麼讀**：每一列一個模型（含第 9 節的 Ψ8 加權 + Tversky / Boundary）；顏色 = loss 類型（橘 = 沒有加 loss、紫 = 特徵 loss、綠 = 分割 loss），深色 = 對照組、淺色 = Ψ 專家；虛線 = 對照組；* = 與對照組比 p < 0.05。
 
 | 模型 | Ψ 加權 | 加上 / 換掉的 loss | 測試集 Dice | 比對照組 | p | 比只加權 | p | 低分 12 張 | p（比對照組） | Dice < 0.5 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -318,9 +318,7 @@ H-SAM 的 12 張低分與 U-KAN 的 15 張低分，每個模型的 Dice（[low_d
 | `psi8w3n_tversky` | Ψ8 ×3 | Tversky | 0.8360 | +0.0080 | 0.89 | +0.0131 | 0.63 | 0.194 | 12 |
 | `psi8w3n_boundary2` | Ψ8 ×3 | Boundary | 0.8329 | +0.0049 | 0.49 | +0.0100 | 0.96 | 0.273 | 11 |
 
-![losses_all](results/losses/losses_all_BUSI.png)
-
-**圖怎麼讀**：全部模型一覽（第 8 節的圖 + 本節新增 2 個）；顏色 = loss 類型，深色 = 對照組、淺色 = Ψ 專家；虛線 = 對照組；* = 與對照組比 p < 0.05。
+兩個新模型也畫在第 8.3 節的全部模型一覽圖（`Ψ8 ×3 + Tversky`、`Ψ8 ×3 + Boundary`）。
 
 **9.2 加權是否有效：同一種 loss 下，加權 + loss − 只加 loss** — [summary_BUSI.csv](results/losses/summary_BUSI.csv)
 
@@ -382,7 +380,7 @@ prominent = 測試影像的 baseline Ψ 超過加權清單的門檻（同第 4 �
 | [results/percase/](results/percase/) | 每個模型逐張結果（訓練集 + 測試集）：`dice`（原始解析度）、`dice256`、Ψ1–Ψ10（base 才有 Ψ） |
 | [results/training_logs/](results/training_logs/) | 官方 trainer 的逐迭代紀錄（`_log.txt`）與設定（`_config.txt`） |
 | [results/analysis/](results/analysis/) | 上面各節的表格與圖；檔名、欄位與 psi-weighted-ukan 的 `results/analysis/` 相同（`checkpoint` 皆為 last）；`hard_cases_BUSI.csv` 為第 6 節；`compare_UKAN_HSAM_BUSI.*` 為第 1 節的 U-KAN 對照；`loss_BUSI.*`、`psi_tc_BUSI.png` 為第 8 節 |
-| [results/losses/](results/losses/) | 第 9 節：方法與論文（`methods.txt`）、每種 loss 的逐張表（`<loss>_BUSI_percase.csv`）、彙整（`summary_BUSI.csv`）、低分前後（`low_dice_BUSI.csv`）、困難樣本（`hard_cases_BUSI.csv`）、失敗診斷與梯度檢驗（`diag_BUSI.csv`）、圖（`losses_all_BUSI.png`、`wloss_BUSI.png`） |
+| [results/losses/](results/losses/) | 第 9 節：方法與論文（`methods.txt`）、每種 loss 的逐張表（`<loss>_BUSI_percase.csv`）、彙整（`summary_BUSI.csv`）、低分前後（`low_dice_BUSI.csv`）、困難樣本（`hard_cases_BUSI.csv`）、失敗診斷與梯度檢驗（`diag_BUSI.csv`）、圖（`wloss_BUSI.png`） |
 | [results/examples/](results/examples/) | 第 6 節的疊合圖：`low_dice_overview.jpg`（一覽）、`low_dice/`（每張影像 8 個模型） |
 | [results/diagnostics/](results/diagnostics/) | 第 7 節：每個模型的 `per_case.csv`、`summary.json`（教授程式的輸出；`base_last_psi8_rotation`、`base_last_psi1_convex`、`base_last_psi6_cc` = baseline，梯度對齊分別用 Ψ8、Ψ1、Ψ6 清單；`ctrl_last` 與 `psi*w3n_last` = 對照組與專家的失敗類型），`selftest.txt` |
 | [weight_lists/](weight_lists/) | Ψ 篩選結果（`proxy_selection_busi.csv`）與三份加權清單 |
@@ -408,11 +406,11 @@ nohup bash run_hsam_loss.sh > run_hsam_loss.log 2>&1 &               # ctrl_foca
 nohup bash run_hsam_boundary2.sh > run_hsam_boundary2.log 2>&1 &     # ctrl_boundary2
 python collect_hsam.py --base .. --repo <本倉庫> --masks <inputs/busi/masks/0> --models ctrl_tc1 psi8w3n_tc1 psi1w3n_tc1 psi6w3n_tc1 ctrl_el1 psi8w3n_el1 ctrl_star5h psi1w3n_star5h ctrl_focal ctrl_tversky ctrl_boundary2
 python compare_feat_hsam.py --out ../outputs --tag tc1 tc1:psi1w3n tc1:psi6w3n el1 star5h:psi1w3n focal tversky boundary2 --repo <本倉庫>   # → loss_BUSI.csv
-python hsam_extension/plot_loss_hsam.py      # 圖（本倉庫根目錄）
+python hsam_extension/plot_loss_hsam.py      # 第 8 節 psi_tc_BUSI.png（本倉庫根目錄）
 # 第 9 節（H-SAM 資料夾）
 nohup bash run_hsam_wloss.sh > run_hsam_wloss.log 2>&1 &             # psi8w3n_tversky、psi8w3n_boundary2
 nohup bash run_diag_feat_hsam.sh > run_diag_feat_hsam.log 2>&1 &     # 失敗診斷 + 梯度檢驗 + results/losses/
-python hsam_extension/plot_wloss_hsam.py     # 第 9 節的兩張圖（本倉庫根目錄）
+python hsam_extension/plot_wloss_hsam.py     # loss_BUSI.png（第 8、9 節全部模型）與 wloss_BUSI.png（本倉庫根目錄）
 ```
 
 環境：Python 3.10、torch 2.2.0 + cu118、官方 requirements（不含 mmcv 等未使用的套件）。

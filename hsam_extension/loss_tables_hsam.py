@@ -13,7 +13,13 @@ results/losses/：每種 loss 一個逐張 CSV、彙整、困難樣本、方法�
       weight_loss   Ψ 加權 + 這個 loss（還沒訓練的留空）
       delta_loss    loss − ctrl（loss 的效果）
       delta_weight  weight_loss − loss（同一個 loss 下，加權的效果）
-  summary_BUSI.csv：每個 loss × Ψ × 組別（all / prominent / not_prominent / low_dice）的平均、差值、Wilcoxon p、變好 / 變差張數
+  summary_BUSI.csv：同一種 loss 下 Ψ 加權的效果，一列 = loss × Ψ × 組別（all = 130 張、prominent、low_dice = 低分 12 張）
+      loss          none = 沒有加 loss（對照組 vs Ψ 專家）
+      ctrl          對照組的平均 Dice（參考）
+      loss_only     只加 loss（沒加權）的平均 Dice；loss = none 時就是 ctrl
+      weight_loss   Ψ 加權 + 同一個 loss 的平均 Dice；loss = none 時就是 Ψ 專家
+      delta_weight  weight_loss − loss_only = 加權的效果；p_weight = Wilcoxon 配對檢定
+      n_up / n_down 加權後變好 / 變差的張數
   hard_cases_BUSI.csv：困難樣本 = baseline 或 ctrl 的 Dice < 0.5，每個模型的 Dice 與 < 0.5 的模型數
   low_dice_BUSI.csv：低分 12 張（baseline Dice < 0.5）在每個 loss × Ψ 的前後：ctrl → 只加 loss → 加權 + loss
       delta_total = weight_loss − ctrl（兩者都加的總改善）；rescued = ctrl < 0.5 且 weight_loss ≥ 0.5
@@ -29,7 +35,6 @@ from scipy.stats import wilcoxon
 
 LOSSES = {   # loss → 有加權版本的 Ψ
     'tc1': [8, 1, 6], 'el1': [8], 'star5h': [1], 'focal': [8], 'tversky': [8], 'boundary2': [8],
-    'jepaours': [8], 'jepaema': [8],
 }
 PSI = {1: 'psi1_convex', 6: 'psi6_cc', 8: 'psi8_rotation'}
 
@@ -65,6 +70,17 @@ for j, s in SEL.items():
     assert np.allclose(s.before_control, ctrl.reindex(te), atol=1e-3), 'ctrl Dice 對不上'
 
 na = lambda x: x.reindex(te) if x is not None else pd.Series(np.nan, index=te)
+
+
+def summarize(L, j, d, before, after):   # 加權前 before → 加權後 after，三個組別
+    out = []
+    for g, mk in (('all', np.ones(len(d), bool)), ('prominent', d.prominent == 'yes'), ('low_dice', d.low_dice == 'yes')):
+        x = d[mk]
+        dw = x[after] - x[before]
+        out.append(dict(loss=L, psi=f'psi{j}', group=g, n=len(x), ctrl=x.ctrl.mean(), loss_only=x[before].mean(),
+                        weight_loss=x[after].mean(), delta_weight=dw.mean(), p_weight=p(x[after], x[before]),
+                        n_up=int((dw > 1e-12).sum()), n_down=int((dw < -1e-12).sum())))
+    return out
 ALL, SUM, MODELS = [], [], {'baseline': base, 'ctrl': ctrl}
 for L, js in LOSSES.items():
     lo = rd(f'ctrl_{L}')
@@ -85,22 +101,17 @@ for L, js in LOSSES.items():
         d['delta_loss'] = d['loss'] - d['ctrl']
         d['delta_weight'] = d['weight_loss'] - d['loss']
         rows.append(d)
-        for g, mk in (('all', np.ones(len(d), bool)), ('prominent', d.prominent == 'yes'),
-                      ('not_prominent', d.prominent == 'no'), ('low_dice', d.low_dice == 'yes')):
-            x = d[mk]
-            r = dict(loss=L, psi=f'psi{j}', group=g, n=len(x), ctrl=x.ctrl.mean(), loss_dice=x['loss'].mean(),
-                     weight=x.weight.mean(), weight_loss=x.weight_loss.mean(),
-                     delta_loss=x.delta_loss.mean(), p_loss=p(x['loss'], x.ctrl),
-                     delta_weight=x.delta_weight.mean(), p_weight=p(x.weight_loss, x['loss']),
-                     n_up_weight=int((x.delta_weight > 1e-12).sum()) if wl is not None else np.nan,
-                     n_down_weight=int((x.delta_weight < -1e-12).sum()) if wl is not None else np.nan,
-                     delta_weight_noloss=(x.weight - x.ctrl).mean(), p_weight_noloss=p(x.weight, x.ctrl))
-            SUM.append(r)
+        if wl is not None:
+            SUM += summarize(L, j, d, 'loss', 'weight_loss')
     P = pd.concat(rows, ignore_index=True)
     P.to_csv(os.path.join(D, f'{L}_BUSI_percase.csv'), index=False, encoding='utf-8-sig', float_format='%.4f')
     ALL.append(P[P.low_dice == 'yes'].assign(loss_name=L))
     print(f'{L}：{len(P)} 列（Ψ {js}）')
 
+for j in (8, 1, 6):   # 沒有 loss：對照組 → Ψ 專家
+    s_, w = SEL[j], rd(f'psi{j}w3n')
+    d = pd.DataFrame(dict(prominent=s_.prominent.values, low_dice=s_.low_dice.values, ctrl=ctrl.reindex(te).values, weight=w.reindex(te).values))
+    SUM += summarize('none', j, d, 'ctrl', 'weight')
 S = pd.DataFrame(SUM)
 S.to_csv(os.path.join(D, 'summary_BUSI.csv'), index=False, encoding='utf-8-sig', float_format='%.4f')
 
@@ -128,7 +139,5 @@ H.to_csv(os.path.join(D, 'hard_cases_BUSI.csv'), index=False, encoding='utf-8-si
 open(os.path.join(D, 'methods.txt'), 'w', encoding='utf-8').write(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loss_methods.txt'), encoding='utf-8').read())
 
 pd.set_option('display.width', 250)
-show = S[S.group.isin(['all', 'prominent', 'low_dice'])][['loss', 'psi', 'group', 'n', 'ctrl', 'loss_dice', 'weight_loss',
-                                                          'delta_loss', 'p_loss', 'delta_weight', 'p_weight', 'n_up_weight', 'n_down_weight']]
-print(show.round(4).to_string(index=False))
+print(S.round(4).to_string(index=False))
 print(f'困難樣本 {len(H)} 張；→ {D}')
